@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "model-validation-documenting"
+version = "0.1.0"
+description = "Flask app for reviewing generated model validation scope and assessment JSON."
+requires-python = ">=3.11"
+dependencies = [
+    "Flask==3.1.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

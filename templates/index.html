@@ -1,0 +1,435 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if preview %}
+<section class="panel overview-panel">
+    <div class="panel-header app-toolbar">
+        <div>
+            <h2>Validation Overview</h2>
+            <p>Review the generated validation scope and assessment output together.</p>
+        </div>
+    </div>
+
+    <div class="metric-grid top-gap">
+        <div class="metric-tile">
+            <span>Questions</span>
+            <strong>{{ preview.summary.question_count }}</strong>
+        </div>
+        <div class="metric-tile">
+            <span>Relevant</span>
+            <strong>{{ preview.summary.relevant_count }}</strong>
+        </div>
+        <div class="metric-tile">
+            <span>Needs Review</span>
+            <strong>{{ preview.summary.needs_review_count }}</strong>
+        </div>
+        <div class="metric-tile">
+            <span>Done</span>
+            <strong>{{ preview.summary.done_count }}</strong>
+        </div>
+    </div>
+</section>
+
+<section class="workspace-grid">
+    <nav class="panel nav-panel" aria-label="Validation questions">
+        <h2>Questions</h2>
+        <p class="nav-caption">Select a scoped validation question to inspect its rationale and assessment output.</p>
+
+        <div class="review-filter" aria-label="Question review filter">
+            <a class="filter-link {% if review_filter == 'all' %}active{% endif %}" href="{{ url_for('main.index', review='all', question_id=selected_question_id) }}" {% if review_filter == 'all' %}aria-current="true"{% endif %}>All</a>
+            <a class="filter-link {% if review_filter == 'needs_review' %}active{% endif %}" href="{{ url_for('main.index', review='needs_review', question_id=selected_question_id) }}" {% if review_filter == 'needs_review' %}aria-current="true"{% endif %}>Needs Review</a>
+        </div>
+
+        <div class="question-list question-list--standalone">
+            {% for question in visible_questions %}
+            <a
+                class="question-link {% if question.question_id == selected_question_id %}active{% endif %}"
+                href="{{ url_for('main.index', question_id=question.question_id, review=review_filter) }}"
+                {% if question.question_id == selected_question_id %}aria-current="page"{% endif %}
+            >
+                <span>
+                    <strong>{{ question.question_id }}</strong><br>
+                    {{ question.question_text }}
+                </span>
+                <span class="question-meta">
+                    <span class="question-status status-{{ question.relevance_classification|lower|replace(' ', '-') }}">{{ question.relevance_classification or 'Unclassified' }}</span>
+                    {% if question.has_assessment %}
+                    <span class="question-complete">Matched</span>
+                    {% elif question.has_user_assessment %}
+                    <span class="question-complete">Manual</span>
+                    {% endif %}
+                    {% if question.assessment.edited %}
+                    <span class="question-complete">Edited</span>
+                    {% endif %}
+                    <span class="question-review-status {% if question.review_done %}review-done{% else %}review-needs{% endif %}">{{ question.review_state.status }}</span>
+                </span>
+            </a>
+            {% else %}
+            <p class="empty-state">No questions in this filter.</p>
+            {% endfor %}
+        </div>
+    </nav>
+
+    <div class="detail-stack">
+        {% if selected_question %}
+        <section class="panel">
+            <div class="detail-header">
+                <div>
+                    <p class="eyebrow">Question Scope</p>
+                    <h2>{{ selected_question.question_id }}</h2>
+                    <p class="detail-path">{{ selected_question.question_text }}</p>
+                </div>
+                <div class="panel-badges">
+                    <span class="saved-pill">{{ selected_question.relevance_classification or 'Unclassified' }}</span>
+                    {% if selected_question.has_assessment %}
+                    <span class="saved-pill">Matched</span>
+                    {% elif selected_question.can_edit_assessment %}
+                    <span class="saved-pill">Manual assessment</span>
+                    {% endif %}
+                    <span class="saved-pill {% if selected_question.review_done %}review-done{% else %}review-needs{% endif %}">{{ selected_question.review_state.status }}</span>
+                </div>
+            </div>
+            <form action="{{ url_for('main.toggle_review_state') }}" method="post" class="review-state-form">
+                <input type="hidden" name="question_id" value="{{ selected_question.question_id }}">
+                <input type="hidden" name="review_filter" value="{{ review_filter }}">
+                {% if selected_question.review_done %}
+                <input type="hidden" name="target_status" value="needs_review">
+                <button type="submit" class="button-secondary">Reopen Review</button>
+                {% else %}
+                <input type="hidden" name="target_status" value="done">
+                <button type="submit">Mark Done</button>
+                {% endif %}
+            </form>
+        </section>
+
+        {% if selected_question.can_edit_assessment %}
+        {% set allowed_answer_statuses = preview.meta.assessment.allowed_answer_statuses|default([], true) %}
+        <section class="panel">
+            <form action="{{ url_for('main.save_assessment') }}" method="post" class="edit-form">
+                <input type="hidden" name="question_id" value="{{ selected_question.question_id }}">
+                <input type="hidden" name="review_filter" value="{{ review_filter }}">
+                <input type="hidden" name="evidence_count" value="{{ selected_question.assessment.supporting_evidence|length }}">
+                <input type="hidden" name="assessment_question_text" value="{{ selected_question.assessment.question_text }}">
+
+                <div class="detail-header">
+                    <div>
+                        <p class="eyebrow">Assessment Result</p>
+                        <h2>{{ selected_question.assessment.answer_status or 'Missing status' }}</h2>
+                        {% if not selected_question.has_assessment %}
+                        <p class="detail-path">No generated assessment was matched for this relevant question. Add your own assessment and save it into the combined JSON.</p>
+                        {% endif %}
+                    </div>
+                    <div class="panel-badges">
+                        {% if selected_question.has_assessment %}
+                        <span class="saved-pill">Confidence: {{ selected_question.assessment.confidence_level or 'Not provided' }}</span>
+                        {% else %}
+                        <span class="saved-pill">Manual assessment</span>
+                        {% endif %}
+                        {% if selected_question.assessment.edited %}
+                        <span class="saved-pill">Edited</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="form-grid top-gap">
+                    <label>
+                        <span>Answer Status</span>
+                        <select name="answer_status">
+                            <option value="" {% if not selected_question.assessment.answer_status %}selected{% endif %}>Select answer status</option>
+                            {% for answer_status in allowed_answer_statuses %}
+                            <option value="{{ answer_status }}" {% if selected_question.assessment.answer_status == answer_status %}selected{% endif %}>{{ answer_status }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>Confidence Level</span>
+                        <input type="text" name="confidence_level" value="{{ selected_question.assessment.confidence_level }}">
+                    </label>
+                    <label class="full-width">
+                        <span>Answer Summary</span>
+                        <textarea name="answer_summary" rows="4">{{ selected_question.assessment.answer_summary }}</textarea>
+                    </label>
+                    <label class="full-width">
+                        <span>Validator Commentary</span>
+                        <textarea name="validator_commentary" rows="4">{{ selected_question.assessment.validator_commentary }}</textarea>
+                    </label>
+                    <label class="full-width">
+                        <span>Limitations Or Gaps</span>
+                        <textarea name="limitations_or_gaps" rows="4">{{ selected_question.assessment.limitations_or_gaps }}</textarea>
+                    </label>
+                </div>
+
+                <p class="sr-only" aria-live="polite" data-evidence-live></p>
+                <div class="entry-list" data-evidence-list>
+                    {% for evidence in selected_question.assessment.supporting_evidence %}
+                    <details class="entry-card editable-entry" data-evidence-entry {% if loop.first %}open{% endif %}>
+                        <summary class="entry-card-summary">
+                            <h3 data-evidence-title>Supporting Evidence {{ loop.index }}</h3>
+                        </summary>
+                        <div class="entry-card-body">
+                            <button type="button" class="button-secondary button-small" data-remove-evidence>Remove</button>
+                            <div class="form-grid">
+                                <label>
+                                    <span>Source Document</span>
+                                    <input type="text" data-evidence-field="source_document" name="evidence_{{ loop.index0 }}_source_document" value="{{ evidence.source_document }}">
+                                </label>
+                                <label>
+                                    <span>Section Reference</span>
+                                    <input type="text" data-evidence-field="section_reference" name="evidence_{{ loop.index0 }}_section_reference" value="{{ evidence.section_reference }}">
+                                </label>
+                                <label class="full-width">
+                                    <span>Evidence Excerpt</span>
+                                    <textarea data-evidence-field="evidence_excerpt" name="evidence_{{ loop.index0 }}_evidence_excerpt" rows="4">{{ evidence.evidence_excerpt }}</textarea>
+                                </label>
+                                <label class="full-width">
+                                    <span>Relevance Explanation</span>
+                                    <textarea data-evidence-field="relevance_explanation" name="evidence_{{ loop.index0 }}_relevance_explanation" rows="4">{{ evidence.relevance_explanation }}</textarea>
+                                </label>
+                            </div>
+                        </div>
+                    </details>
+                    {% endfor %}
+                </div>
+
+                <button type="button" class="button-secondary" data-add-evidence>Add Supporting Evidence</button>
+                <div class="form-action-bar">
+                    <button type="submit">Save Assessment Result</button>
+                </div>
+            </form>
+        </section>
+        {% else %}
+        <section class="panel muted-panel">
+            <h2>Assessment Not Available</h2>
+            <p>This question is not marked relevant and no answer assessment with question id {{ selected_question.question_id }} was found in validation_assessment.json.</p>
+        </section>
+        {% endif %}
+
+        <section class="panel scope-panel">
+            <p class="eyebrow">Scope Rationale</p>
+            <dl class="detail-grid">
+                <div>
+                    <dt>Underlying Risk</dt>
+                    <dd>{{ selected_question.underlying_risk or 'Not provided' }}</dd>
+                </div>
+                <div>
+                    <dt>Classification Rationale</dt>
+                    <dd>{{ selected_question.classification_rationale or 'Not provided' }}</dd>
+                </div>
+                <div class="full-width">
+                    <dt>Inclusion Guidance</dt>
+                    <dd>{{ selected_question.inclusion_guidance or 'Not provided' }}</dd>
+                </div>
+                <div class="full-width">
+                    <dt>Assumptions Used</dt>
+                    <dd>
+                        {% if selected_question.assumptions_used %}
+                        <ul class="compact-list">
+                            {% for assumption in selected_question.assumptions_used %}
+                            <li>{{ assumption }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        Not provided
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+        {% else %}
+        <section class="panel muted-panel">
+            <h2>No Questions To Review</h2>
+            <p>The selected filter does not contain any questions. Switch to All to see completed questions.</p>
+        </section>
+        {% endif %}
+    </div>
+
+    <aside class="context-stack" aria-label="Context and output">
+        <section class="panel context-panel">
+            <div class="detail-header">
+                <div>
+                    <p class="eyebrow">Model Summary</p>
+                    <h2>{{ preview.model_summary.model_name or 'Model not named' }}</h2>
+                </div>
+            </div>
+            <dl class="detail-grid context-detail-grid">
+                {% for field_name, field_value in preview.model_summary.items() %}
+                <div>
+                    <dt>{{ field_name|replace('_', ' ')|title }}</dt>
+                    <dd>{{ field_value or 'Not provided' }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+        </section>
+
+        {% if preview.documentation_writeup %}
+        <section class="panel context-panel">
+            <p class="eyebrow">Documentation Writeup</p>
+            <dl class="detail-grid context-detail-grid">
+                {% for field_name, field_value in preview.documentation_writeup.items() %}
+                <div>
+                    <dt>{{ field_name|replace('_', ' ')|title }}</dt>
+                    <dd>{{ field_value or 'Not provided' }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+        </section>
+        {% endif %}
+
+        {% if preview.unmatched_assessment %}
+        <section class="panel context-panel muted-panel">
+            <h2>Unmatched Assessment</h2>
+            <p>The assessment answer uses question id {{ preview.unmatched_assessment.question_id }}, which does not exist in validation_scope.json.</p>
+        </section>
+        {% endif %}
+
+        <section class="panel context-panel">
+            <div class="detail-header">
+                <div>
+                    <h2>Combined JSON Preview</h2>
+                    <p class="json-caption">The GUI writes this parsed output to data/processed/validation_combined.json.</p>
+                </div>
+                <button type="button" class="button-secondary" data-toggle-json aria-expanded="false" aria-controls="combined-json-preview">Show JSON Preview</button>
+            </div>
+            <pre class="json-preview hidden" id="combined-json-preview">{{ preview.combined_json }}</pre>
+        </section>
+    </aside>
+</section>
+{% else %}
+<section class="panel muted-panel">
+    <h2>Validation JSON Not Loaded</h2>
+    <p>{{ error or 'Place validation_scope.json and validation_assessment.json in the project root.' }}</p>
+</section>
+{% endif %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.querySelector(".edit-form");
+    const evidenceList = document.querySelector("[data-evidence-list]");
+    const evidenceCount = document.querySelector('input[name="evidence_count"]');
+    const addButton = document.querySelector("[data-add-evidence]");
+    const evidenceLiveRegion = document.querySelector("[data-evidence-live]");
+    const jsonToggle = document.querySelector("[data-toggle-json]");
+    const jsonPreview = document.querySelector("#combined-json-preview");
+
+    if (jsonToggle && jsonPreview) {
+        jsonToggle.addEventListener("click", () => {
+            const isExpanded = jsonToggle.getAttribute("aria-expanded") === "true";
+            jsonToggle.setAttribute("aria-expanded", String(!isExpanded));
+            jsonToggle.textContent = isExpanded ? "Show JSON Preview" : "Hide JSON Preview";
+            jsonPreview.classList.toggle("hidden", isExpanded);
+        });
+    }
+
+    if (!form || !evidenceList || !evidenceCount || !addButton) {
+        return;
+    }
+
+    const evidenceFields = [
+        ["source_document", "Source Document", "input"],
+        ["section_reference", "Section Reference", "input"],
+        ["evidence_excerpt", "Evidence Excerpt", "textarea"],
+        ["relevance_explanation", "Relevance Explanation", "textarea"],
+    ];
+
+    const announceEvidenceChange = (message) => {
+        if (evidenceLiveRegion) {
+            evidenceLiveRegion.textContent = "";
+            window.setTimeout(() => {
+                evidenceLiveRegion.textContent = message;
+            }, 0);
+        }
+    };
+
+    const renumberEvidence = () => {
+        const entries = evidenceList.querySelectorAll("[data-evidence-entry]");
+        entries.forEach((entry, index) => {
+            const title = entry.querySelector("[data-evidence-title]");
+            if (title) {
+                title.textContent = `Supporting Evidence ${index + 1}`;
+            }
+
+            entry.querySelectorAll("[data-evidence-field]").forEach((field) => {
+                field.name = `evidence_${index}_${field.dataset.evidenceField}`;
+            });
+        });
+        evidenceCount.value = entries.length;
+    };
+
+    const createEvidenceEntry = () => {
+        const entry = document.createElement("details");
+        entry.className = "entry-card editable-entry";
+        entry.dataset.evidenceEntry = "";
+        entry.open = true;
+
+        const summary = document.createElement("summary");
+        summary.className = "entry-card-summary";
+
+        const title = document.createElement("h3");
+        title.dataset.evidenceTitle = "";
+
+        summary.append(title);
+
+        const body = document.createElement("div");
+        body.className = "entry-card-body";
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "button-secondary button-small";
+        removeButton.dataset.removeEvidence = "";
+        removeButton.textContent = "Remove";
+
+        const grid = document.createElement("div");
+        grid.className = "form-grid";
+
+        evidenceFields.forEach(([fieldName, labelText, elementType]) => {
+            const label = document.createElement("label");
+            if (elementType === "textarea") {
+                label.className = "full-width";
+            }
+
+            const labelSpan = document.createElement("span");
+            labelSpan.textContent = labelText;
+
+            const field = document.createElement(elementType);
+            field.dataset.evidenceField = fieldName;
+            if (elementType === "textarea") {
+                field.rows = 4;
+            } else {
+                field.type = "text";
+            }
+
+            label.append(labelSpan, field);
+            grid.append(label);
+        });
+
+        body.append(removeButton, grid);
+        entry.append(summary, body);
+        return entry;
+    };
+
+    addButton.addEventListener("click", () => {
+        const entry = createEvidenceEntry();
+        evidenceList.append(entry);
+        renumberEvidence();
+        announceEvidenceChange("Supporting evidence added.");
+        const firstField = entry.querySelector("[data-evidence-field]");
+        if (firstField) {
+            firstField.focus();
+        }
+    });
+
+    evidenceList.addEventListener("click", (event) => {
+        const removeButton = event.target.closest("[data-remove-evidence]");
+        if (!removeButton) {
+            return;
+        }
+        removeButton.closest("[data-evidence-entry]").remove();
+        renumberEvidence();
+        announceEvidenceChange("Supporting evidence removed.");
+        addButton.focus();
+    });
+
+    form.addEventListener("submit", renumberEvidence);
+    renumberEvidence();
+});
+</script>
+{% endblock %}

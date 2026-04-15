@@ -1,0 +1,154 @@
+{
+  "model_summary": {
+    "model_name": "Credit Risk Probability of Default Model v2.3",
+    "model_purpose": "Estimate borrower probability of default over a 12-month horizon",
+    "model_type": "Supervised machine learning classification model",
+    "intended_use": "Retail credit approval and limit management",
+    "materiality_level": "High",
+    "complexity_level": "Medium-High",
+    "regulatory_context": "Subject to internal model risk management standards and banking regulatory expectations"
+  },
+  "question_relevance_assessment": [
+    {
+      "question_id": "QRA-001",
+      "question_text": "Is the model's stated purpose consistent with how it is used in production?",
+      "underlying_risk": "Model misuse risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Mismatch between intended and actual use can lead to inappropriate risk decisions.",
+      "inclusion_guidance": "Include for all models used in decision-making processes.",
+      "assumptions_used": [
+        "Model is deployed in a live decisioning environment"
+      ]
+    },
+    {
+      "question_id": "QRA-002",
+      "question_text": "Are model outputs used directly in automated decision-making without human review?",
+      "underlying_risk": "Operational and governance risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Automated use increases the impact of model errors.",
+      "inclusion_guidance": "Include when model outputs influence approvals or rejections.",
+      "assumptions_used": [
+        "Model output feeds downstream systems"
+      ]
+    },
+    {
+      "question_id": "QRA-003",
+      "question_text": "Does the model rely on alternative or non-traditional data sources?",
+      "underlying_risk": "Data suitability and fairness risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Alternative data may introduce bias or regulatory concerns.",
+      "inclusion_guidance": "Include if any non-credit bureau or behavioral data is used.",
+      "assumptions_used": [
+        "Training data includes behavioral account data"
+      ]
+    },
+    {
+      "question_id": "QRA-004",
+      "question_text": "Is the model subject to regulatory approval or ongoing supervisory review?",
+      "underlying_risk": "Regulatory compliance risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Regulatory models require enhanced validation scrutiny.",
+      "inclusion_guidance": "Include when models support regulated financial activities.",
+      "assumptions_used": [
+        "Institution operates in a regulated banking environment"
+      ]
+    },
+    {
+      "question_id": "QRA-005",
+      "question_text": "Would model failure have a material financial impact on the institution?",
+      "underlying_risk": "Financial risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "High materiality models warrant broader validation coverage.",
+      "inclusion_guidance": "Mandatory for high materiality classifications.",
+      "assumptions_used": [
+        "Model informs credit limits and approvals"
+      ]
+    },
+    {
+      "question_id": "QRA-006",
+      "question_text": "Is the model used solely for exploratory analysis or benchmarking?",
+      "underlying_risk": "Over-validation risk",
+      "relevance_classification": "Not Relevant",
+      "classification_rationale": "Exploratory tools do not directly influence decisions.",
+      "inclusion_guidance": "Exclude if model outputs are not used in production decisions.",
+      "assumptions_used": [
+        "Model is not productionized"
+      ]
+    },
+    {
+      "question_id": "QRA-007",
+      "question_text": "Does the model employ complex algorithms that reduce interpretability?",
+      "underlying_risk": "Model transparency risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Lower interpretability increases validation and governance needs.",
+      "inclusion_guidance": "Include for machine learning or non-linear techniques.",
+      "assumptions_used": [
+        "Gradient boosting algorithm is used"
+      ]
+    },
+    {
+      "question_id": "QRA-008",
+      "question_text": "Is the model intended for customer-facing explanations or disclosures?",
+      "underlying_risk": "Customer fairness and conduct risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Customer impact elevates validation expectations.",
+      "inclusion_guidance": "Include if outputs affect customer decisions or communications.",
+      "assumptions_used": [
+        "Model influences approval outcomes"
+      ]
+    },
+    {
+      "question_id": "QRA-009",
+      "question_text": "Does the model impact multiple business units or portfolios?",
+      "underlying_risk": "Aggregation and concentration risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Broader usage increases the scope of potential impact.",
+      "inclusion_guidance": "Include when model is reused across contexts.",
+      "assumptions_used": [
+        "Model applied to multiple retail products"
+      ]
+    },
+    {
+      "question_id": "QRA-010",
+      "question_text": "Is there a fallback or override process if the model is unavailable?",
+      "underlying_risk": "Operational resilience risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Lack of fallback increases business disruption risk.",
+      "inclusion_guidance": "Include for models supporting critical processes.",
+      "assumptions_used": [
+        "Model supports daily credit decisioning"
+      ]
+    },
+    {
+      "question_id": "QRA-011",
+      "question_text": "Was the model developed purely for academic research purposes?",
+      "underlying_risk": "Scope misclassification risk",
+      "relevance_classification": "Not Relevant",
+      "classification_rationale": "Research-only models do not require full validation.",
+      "inclusion_guidance": "Exclude if no operational or business use exists.",
+      "assumptions_used": [
+        "No production deployment planned"
+      ]
+    },
+    {
+      "question_id": "QRA-012",
+      "question_text": "Could changes in input data distributions materially affect model performance?",
+      "underlying_risk": "Model stability and drift risk",
+      "relevance_classification": "Relevant",
+      "classification_rationale": "Susceptibility to data drift necessitates validation coverage.",
+      "inclusion_guidance": "Include for data-driven predictive models.",
+      "assumptions_used": [
+        "Input data subject to economic cycles"
+      ]
+    }
+  ],
+  "meta": {
+    "assessment_objective": "Determine whether validation questions should be included, independent of documentation completeness",
+    "decision_basis": [
+      "model purpose",
+      "model methodology",
+      "model usage and impact",
+      "regulatory and governance expectations"
+    ]
+  }
+}
